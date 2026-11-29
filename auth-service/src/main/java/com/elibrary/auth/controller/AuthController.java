@@ -1,8 +1,10 @@
+
 package com.elibrary.auth.controller;
 
 import com.elibrary.auth.entity.User;
 import com.elibrary.auth.repository.UserRepository;
 import com.elibrary.auth.security.JwtService;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -26,7 +28,7 @@ public class AuthController {
     }
 
     // =========================
-    // REGISTER USER / ADMIN
+    // REGISTER USER
     // =========================
     @PostMapping("/register")
     public User register(@RequestBody User user) {
@@ -41,21 +43,8 @@ public class AuthController {
                 passwordEncoder.encode(user.getPassword())
         );
 
-        // Default role
-        if (user.getRole() == null || user.getRole().isBlank()) {
-            user.setRole("USER");
-        }
-
-        // Allow only USER or ADMIN
-        if (!user.getRole().equalsIgnoreCase("USER")
-                && !user.getRole().equalsIgnoreCase("ADMIN")) {
-
-            throw new RuntimeException(
-                    "Role must be USER or ADMIN"
-            );
-        }
-
-        user.setRole(user.getRole().toUpperCase());
+        // Public registration always creates a normal USER
+        user.setRole("USER");
 
         return userRepository.save(user);
     }
@@ -81,7 +70,7 @@ public class AuthController {
             );
         }
 
-        // Generate JWT containing username + role
+        // Generate JWT containing username and role
         return jwtService.generateToken(
                 user.getUsername(),
                 user.getRole()
@@ -92,15 +81,12 @@ public class AuthController {
     // DELETE USER
     // =========================
     @DeleteMapping("/users/{id}")
-    public ResponseEntity<Void> deleteUser(
-            @PathVariable Long id) {
-
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         if (!userRepository.existsById(id)) {
             return ResponseEntity.notFound().build();
         }
 
         userRepository.deleteById(id);
-
         return ResponseEntity.noContent().build();
     }
 }

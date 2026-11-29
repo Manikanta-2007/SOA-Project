@@ -1,7 +1,11 @@
+
 package com.elibrary.gateway.security;
 
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.core.Ordered;
+import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
@@ -10,7 +14,7 @@ import reactor.core.publisher.Mono;
 
 @Component
 public class JwtAuthenticationFilter
-        implements org.springframework.cloud.gateway.filter.GlobalFilter {
+        implements GlobalFilter, Ordered {
 
     private final JwtService jwtService;
 
@@ -27,8 +31,14 @@ public class JwtAuthenticationFilter
                 .getURI()
                 .getPath();
 
-        // Allow login and registration without JWT
-        if (path.startsWith("/auth")) {
+        HttpMethod method = exchange.getRequest()
+                .getMethod();
+
+        // Allow only registration and login without JWT
+        if (method == HttpMethod.POST &&
+                (path.equals("/auth/register")
+                || path.equals("/auth/login"))) {
+
             return chain.filter(exchange);
         }
 
@@ -37,25 +47,48 @@ public class JwtAuthenticationFilter
                 .getHeaders()
                 .getFirst(HttpHeaders.AUTHORIZATION);
 
-        if (authHeader == null
-                || !authHeader.startsWith("Bearer ")) {
+        if (authHeader == null ||
+                !authHeader.startsWith("Bearer ")) {
 
-            exchange.getResponse()
-                    .setStatusCode(HttpStatus.UNAUTHORIZED);
-
-            return exchange.getResponse().setComplete();
+            return unauthorized(exchange);
         }
 
         String token = authHeader.substring(7);
 
         if (!jwtService.isTokenValid(token)) {
+            return unauthorized(exchange);
+        }
 
-            exchange.getResponse()
-                    .setStatusCode(HttpStatus.UNAUTHORIZED);
+        // Only ADMIN can delete users
+        if (method == HttpMethod.DELETE &&
+                path.matches("/auth/users/\\d+")) {
 
-            return exchange.getResponse().setComplete();
+            String role = jwtService.extractRole(token);
+
+            if (role == null ||
+                    !role.equalsIgnoreCase("ADMIN")) {
+
+                exchange.getResponse()
+                        .setStatusCode(HttpStatus.FORBIDDEN);
+
+                return exchange.getResponse().setComplete();
+            }
         }
 
         return chain.filter(exchange);
+    }
+
+    private Mono<Void> unauthorized(
+            ServerWebExchange exchange) {
+
+        exchange.getResponse()
+                .setStatusCode(HttpStatus.UNAUTHORIZED);
+
+        return exchange.getResponse().setComplete();
+    }
+
+    @Override
+    public int getOrder() {
+        return -1;
     }
 }

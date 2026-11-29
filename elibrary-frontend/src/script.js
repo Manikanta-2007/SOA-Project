@@ -1,409 +1,658 @@
 
-const API = "http://localhost:8080";
+// =====================================
+// CONFIGURATION
+// =====================================
 
-let token = "";
+const API_BASE = "http://localhost:8080";
 
-// ===========================
-// AUTHENTICATION
-// ===========================
+let authToken = localStorage.getItem("authToken");
+let currentUsername = localStorage.getItem("username");
 
-function getToken() {
 
-    if (!token) {
-        token = prompt("Enter your JWT Bearer Token:");
+// =====================================
+// API REQUEST FUNCTION
+// =====================================
+
+async function apiRequest(endpoint, method = "GET", body = null) {
+
+    const headers = {
+        "Content-Type": "application/json"
+    };
+
+    if (authToken) {
+        headers["Authorization"] = "Bearer " + authToken;
     }
 
-    if (!token) {
-        alert("JWT Token is required!");
-        return false;
+    const options = {
+        method: method,
+        headers: headers
+    };
+
+    if (body !== null) {
+        options.body = JSON.stringify(body);
     }
 
-    return true;
+    const response = await fetch(API_BASE + endpoint, options);
+
+    const responseText = await response.text();
+
+    let result = responseText;
+
+    try {
+        result = responseText ? JSON.parse(responseText) : null;
+    } catch (error) {
+        result = responseText;
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            typeof result === "string"
+                ? result
+                : result?.message || "Request failed: " + response.status
+        );
+    }
+
+    return result;
 }
 
-// ===========================
-// NAVIGATION
-// ===========================
+
+// =====================================
+// MESSAGE FUNCTION
+// =====================================
+
+function showMessage(message, type = "success") {
+
+    const element = document.getElementById("message");
+
+    element.textContent = message;
+    element.className = "message " + type;
+
+    setTimeout(() => {
+        element.className = "message";
+    }, 4000);
+}
+
+
+// =====================================
+// SECTION NAVIGATION
+// =====================================
 
 function showSection(sectionId) {
 
     document.querySelectorAll(".section").forEach(section => {
-        section.classList.add("hidden");
+        section.classList.remove("active");
     });
 
-    document.getElementById(sectionId).classList.remove("hidden");
+    const selected = document.getElementById(sectionId);
+
+    if (selected) {
+        selected.classList.add("active");
+    }
+
+    if (sectionId === "dashboard") {
+        loadDashboard();
+    }
+
+    if (sectionId === "books") {
+        loadBooks();
+    }
+
+    if (sectionId === "borrows") {
+        loadBorrows();
+    }
+
+    if (sectionId === "fines") {
+        loadFines();
+    }
 }
 
-// ===========================
-// API REQUEST
-// ===========================
 
-async function apiRequest(endpoint, method = "GET", body = null) {
+// =====================================
+// HEADER LOGIN / LOGOUT DISPLAY
+// =====================================
 
-    if (!getToken()) return null;
+function updateUserInfo() {
+
+    const userInfo = document.getElementById("userInfo");
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+
+    if (authToken) {
+
+        userInfo.textContent =
+            "Welcome, " + (currentUsername || "User");
+
+        loginBtn.style.display = "none";
+        logoutBtn.style.display = "inline-block";
+
+    } else {
+
+        userInfo.textContent = "Welcome, Guest";
+
+        loginBtn.style.display = "inline-block";
+        logoutBtn.style.display = "none";
+    }
+}
+
+
+// =====================================
+// LOGIN
+// =====================================
+
+document.getElementById("loginForm").addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const username = document.getElementById("loginUsername").value;
+    const password = document.getElementById("loginPassword").value;
 
     try {
 
-        const options = {
-            method: method,
-            headers: {
-                "Authorization": "Bearer " + token,
-                "Content-Type": "application/json"
+        const result = await apiRequest(
+            "/auth/login",
+            "POST",
+            {
+                username: username,
+                password: password
             }
-        };
+        );
 
-        if (body !== null) {
-            options.body = JSON.stringify(body);
+        // AuthController returns the JWT as a plain string.
+        const token = typeof result === "string"
+            ? result.trim().replace(/^"|"$/g, "")
+            : result?.token || result?.jwt || result?.accessToken;
+
+        if (!token) {
+            throw new Error("JWT token was not received.");
         }
 
-        const response = await fetch(API + endpoint, options);
+        authToken = token;
+        currentUsername = username;
 
-        if (response.status === 401) {
-            token = "";
-            alert("Invalid or expired token. Please login again.");
-            return null;
-        }
+        localStorage.setItem("authToken", authToken);
+        localStorage.setItem("username", currentUsername);
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(errorText || "HTTP Error: " + response.status);
-        }
+        updateUserInfo();
 
-        if (response.status === 204) {
-            return true;
-        }
+        showMessage("Login successful!");
 
-        return await response.json();
+        document.getElementById("loginForm").reset();
+
+        showSection("dashboard");
 
     } catch (error) {
 
-        alert("API Error: " + error.message);
-        return null;
+        showMessage(error.message, "error");
+    }
+
+});
+
+
+// =====================================
+// REGISTER
+// =====================================
+
+document.getElementById("registerForm").addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const username = document.getElementById("registerUsername").value;
+    const password = document.getElementById("registerPassword").value;
+
+    try {
+
+        await apiRequest(
+            "/auth/register",
+            "POST",
+            {
+                username: username,
+                password: password
+            }
+        );
+
+        showMessage("Registration successful! Please login.");
+
+        document.getElementById("registerForm").reset();
+
+        showSection("login");
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
+
+});
+
+
+// =====================================
+// LOGOUT
+// =====================================
+
+function logout() {
+
+    authToken = null;
+    currentUsername = null;
+
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("username");
+
+    updateUserInfo();
+
+    showMessage("Logged out successfully!");
+
+    showSection("login");
+}
+
+
+// =====================================
+// DASHBOARD
+// =====================================
+
+async function loadDashboard() {
+
+    try {
+
+        const [books, borrows, fines] = await Promise.all([
+            apiRequest("/books"),
+            apiRequest("/borrows"),
+            apiRequest("/fines")
+        ]);
+
+        document.getElementById("bookCount").textContent =
+            Array.isArray(books) ? books.length : 0;
+
+        document.getElementById("borrowCount").textContent =
+            Array.isArray(borrows) ? borrows.length : 0;
+
+        document.getElementById("fineCount").textContent =
+            Array.isArray(fines) ? fines.length : 0;
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
     }
 }
 
-// ===========================
-// DISPLAY TABLE
-// ===========================
 
-function displayTable(data, elementId, columns) {
-
-    const container = document.getElementById(elementId);
-
-    if (!data || data.length === 0) {
-        container.innerHTML = "<p>No records found.</p>";
-        return;
-    }
-
-    let html = "<table><thead><tr>";
-
-    columns.forEach(column => {
-        html += "<th>" + column.label + "</th>";
-    });
-
-    html += "</tr></thead><tbody>";
-
-    data.forEach(item => {
-
-        html += "<tr>";
-
-        columns.forEach(column => {
-
-            html += "<td>" + (item[column.key] ?? "-") + "</td>";
-
-        });
-
-        html += "</tr>";
-
-    });
-
-    html += "</tbody></table>";
-
-    container.innerHTML = html;
-}
-
-// ==================================================
+// =====================================
 // BOOK MANAGEMENT
-// ==================================================
-
-// VIEW BOOKS
-
-async function loadBooks() {
-
-    const data = await apiRequest("/books");
-
-    if (data === null) return;
-
-    displayTable(data, "bookList", [
-        { key: "bookId", label: "Book ID" },
-        { key: "title", label: "Title" },
-        { key: "author", label: "Author" },
-        { key: "totalCopies", label: "Total Copies" },
-        { key: "availableCopies", label: "Available Copies" }
-    ]);
-
-    document.getElementById("bookCount").textContent = data.length;
-}
-
-// ADD BOOK
+// =====================================
 
 document.getElementById("bookForm").addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
-    const totalCopies = Number(document.getElementById("totalCopies").value);
+    try {
 
-    const availableCopies = Number(document.getElementById("availableCopies").value);
+        const book = {
+            title: document.getElementById("title").value,
+            author: document.getElementById("author").value,
+            totalCopies: Number(document.getElementById("totalCopies").value),
+            availableCopies: document.getElementById("availableCopies").value === ""
+                ? Number(document.getElementById("totalCopies").value)
+                : Number(document.getElementById("availableCopies").value)
+        };
 
-    if (availableCopies < 0 || availableCopies > totalCopies) {
-        alert("Available copies must be between 0 and total copies.");
-        return;
+        await apiRequest("/books", "POST", book);
+
+        showMessage("Book added successfully!");
+
+        this.reset();
+
+        loadBooks();
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
     }
 
-    const book = {
-        title: document.getElementById("title").value.trim(),
-        author: document.getElementById("author").value.trim(),
-        totalCopies: totalCopies,
-        availableCopies: availableCopies
-    };
-
-    const result = await apiRequest("/books", "POST", book);
-
-    if (result === null) return;
-
-    alert("Book added successfully!");
-
-    document.getElementById("bookForm").reset();
-
-    loadBooks();
 });
 
-// UPDATE BOOK
+
+async function loadBooks() {
+
+    try {
+
+        const books = await apiRequest("/books");
+
+        const container = document.getElementById("bookList");
+
+        if (!Array.isArray(books) || books.length === 0) {
+            container.innerHTML = "<p>No books found.</p>";
+            return;
+        }
+
+        container.innerHTML = `
+            <table>
+                <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Total Copies</th>
+                    <th>Available Copies</th>
+                </tr>
+
+                ${books.map(book => `
+                    <tr>
+                        <td>${book.bookId}</td>
+                        <td>${book.title}</td>
+                        <td>${book.author}</td>
+                        <td>${book.totalCopies}</td>
+                        <td>${book.availableCopies}</td>
+                    </tr>
+                `).join("")}
+
+            </table>
+        `;
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
+}
+
 
 document.getElementById("updateBookForm").addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
-    const totalCopies = Number(document.getElementById("updateTotalCopies").value);
+    try {
 
-    const availableCopies = Number(document.getElementById("updateAvailableCopies").value);
+        const id = document.getElementById("updateBookId").value;
 
-    if (availableCopies < 0 || availableCopies > totalCopies) {
-        alert("Available copies must be between 0 and total copies.");
-        return;
+        const book = {
+            title: document.getElementById("updateTitle").value,
+            author: document.getElementById("updateAuthor").value,
+            totalCopies: Number(document.getElementById("updateTotalCopies").value),
+            availableCopies: Number(document.getElementById("updateAvailableCopies").value)
+        };
+
+        await apiRequest("/books/" + id, "PUT", book);
+
+        showMessage("Book updated successfully!");
+
+        this.reset();
+
+        loadBooks();
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
     }
 
-    const id = document.getElementById("updateBookId").value;
-
-    const book = {
-        title: document.getElementById("updateTitle").value.trim(),
-        author: document.getElementById("updateAuthor").value.trim(),
-        totalCopies: totalCopies,
-        availableCopies: availableCopies
-    };
-
-    const result = await apiRequest("/books/" + id, "PUT", book);
-
-    if (result === null) return;
-
-    alert("Book updated successfully!");
-
-    document.getElementById("updateBookForm").reset();
-
-    loadBooks();
 });
 
-// DELETE BOOK
 
 async function deleteBook() {
 
     const id = document.getElementById("deleteBookId").value;
 
-    if (!id || Number(id) < 1) {
-        alert("Please enter a valid Book ID.");
+    if (!id) {
+        showMessage("Enter Book ID.", "error");
         return;
     }
 
-    if (!confirm("Are you sure you want to delete this book?")) return;
+    try {
 
-    const result = await apiRequest("/books/" + id, "DELETE");
+        await apiRequest("/books/" + id, "DELETE");
 
-    if (result === null) return;
+        showMessage("Book deleted successfully!");
 
-    alert("Book deleted successfully!");
+        document.getElementById("deleteBookId").value = "";
 
-    document.getElementById("deleteBookId").value = "";
+        loadBooks();
 
-    loadBooks();
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
 }
 
-// ==================================================
+
+// =====================================
 // BORROW MANAGEMENT
-// ==================================================
-
-// VIEW BORROW RECORDS
-
-async function loadBorrows() {
-
-    const data = await apiRequest("/borrows");
-
-    if (data === null) return;
-
-    displayTable(data, "borrowList", [
-        { key: "borrowId", label: "Borrow ID" },
-        { key: "userId", label: "User ID" },
-        { key: "bookId", label: "Book ID" },
-        { key: "issueDate", label: "Issue Date" },
-        { key: "returnDate", label: "Return Date" }
-    ]);
-
-    document.getElementById("borrowCount").textContent = data.length;
-}
-
-// ADD BORROW
+// =====================================
 
 document.getElementById("borrowForm").addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
-    const borrow = {
-        userId: Number(document.getElementById("userId").value),
-        bookId: Number(document.getElementById("bookId").value),
-        issueDate: document.getElementById("issueDate").value,
-        returnDate: null
-    };
+    try {
 
-    const result = await apiRequest("/borrows", "POST", borrow);
+        const borrow = {
+            userId: Number(document.getElementById("userId").value),
+            bookId: Number(document.getElementById("bookId").value),
+            issueDate: document.getElementById("issueDate").value
+        };
 
-    if (result === null) return;
+        await apiRequest("/borrows", "POST", borrow);
 
-    alert("Book borrowed successfully!");
+        showMessage("Book borrowed successfully!");
 
-    document.getElementById("borrowForm").reset();
+        this.reset();
 
-    loadBorrows();
-    loadBooks();
+        loadBorrows();
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
+
 });
 
-// RETURN BOOK
+
+async function loadBorrows() {
+
+    try {
+
+        const borrows = await apiRequest("/borrows");
+
+        const container = document.getElementById("borrowList");
+
+        if (!Array.isArray(borrows) || borrows.length === 0) {
+            container.innerHTML = "<p>No borrow records found.</p>";
+            return;
+        }
+
+        container.innerHTML = `
+            <table>
+                <tr>
+                    <th>Borrow ID</th>
+                    <th>User ID</th>
+                    <th>Book ID</th>
+                    <th>Issue Date</th>
+                    <th>Return Date</th>
+                </tr>
+
+                ${borrows.map(borrow => `
+                    <tr>
+                        <td>${borrow.borrowId}</td>
+                        <td>${borrow.userId}</td>
+                        <td>${borrow.bookId}</td>
+                        <td>${borrow.issueDate}</td>
+                        <td>${borrow.returnDate || "Not Returned"}</td>
+                    </tr>
+                `).join("")}
+
+            </table>
+        `;
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
+}
+
 
 document.getElementById("returnForm").addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
-    const borrowId = document.getElementById("returnBorrowId").value;
+    try {
 
-    const returnDate = document.getElementById("returnDate").value;
+        const id = document.getElementById("returnBorrowId").value;
 
-    const returnData = {
-        returnDate: returnDate
-    };
+        const returnDate = document.getElementById("returnDate").value;
 
-    const result = await apiRequest("/borrows/" + borrowId, "PUT", returnData);
+        const result = await apiRequest(
+            "/borrows/" + id,
+            "PUT",
+            { returnDate: returnDate }
+        );
 
-    if (result === null) return;
+        showMessage("Book returned successfully!");
 
-    alert("Book returned successfully! Fine calculation was requested automatically.");
+        if (result?.fine) {
+            showMessage("Book returned. Fine: " + JSON.stringify(result.fine));
+        }
 
-    document.getElementById("returnForm").reset();
+        this.reset();
 
-    loadBorrows();
-    loadBooks();
-    loadFines();
+        loadBorrows();
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
+
 });
 
-// DELETE BORROW
 
 async function deleteBorrow() {
 
     const id = document.getElementById("deleteBorrowId").value;
 
-    if (!id || Number(id) < 1) {
-        alert("Please enter a valid Borrow ID.");
+    if (!id) {
+        showMessage("Enter Borrow ID.", "error");
         return;
     }
 
-    if (!confirm("Are you sure you want to delete this borrow record?")) return;
+    try {
 
-    const result = await apiRequest("/borrows/" + id, "DELETE");
+        await apiRequest("/borrows/" + id, "DELETE");
 
-    if (result === null) return;
+        showMessage("Borrow record deleted successfully!");
 
-    alert("Borrow record deleted successfully!");
+        document.getElementById("deleteBorrowId").value = "";
 
-    document.getElementById("deleteBorrowId").value = "";
+        loadBorrows();
 
-    loadBorrows();
-    loadBooks();
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
 }
 
-// ==================================================
-// FINE MANAGEMENT
-// ==================================================
 
-// VIEW FINE RECORDS
+// =====================================
+// FINE MANAGEMENT
+// =====================================
 
 async function loadFines() {
 
-    const data = await apiRequest("/fines");
+    try {
 
-    if (data === null) return;
+        const fines = await apiRequest("/fines");
 
-    displayTable(data, "fineList", [
-        { key: "fineId", label: "Fine ID" },
-        { key: "borrowId", label: "Borrow ID" },
-        { key: "amount", label: "Amount" },
-        { key: "status", label: "Status" }
-    ]);
+        const container = document.getElementById("fineList");
 
-    document.getElementById("fineCount").textContent = data.length;
+        if (!Array.isArray(fines) || fines.length === 0) {
+            container.innerHTML = "<p>No fine records found.</p>";
+            return;
+        }
+
+        container.innerHTML = `
+            <table>
+                <tr>
+                    <th>Fine ID</th>
+                    <th>Borrow ID</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                </tr>
+
+                ${fines.map(fine => `
+                    <tr>
+                        <td>${fine.fineId}</td>
+                        <td>${fine.borrowId}</td>
+                        <td>${fine.amount}</td>
+                        <td>${fine.status}</td>
+                    </tr>
+                `).join("")}
+
+            </table>
+        `;
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
 }
 
-// UPDATE FINE
 
 document.getElementById("updateFineForm").addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
-    const id = document.getElementById("updateFineId").value;
+    try {
 
-    const fine = {
-        borrowId: Number(document.getElementById("updateFineBorrowId").value),
-        amount: Number(document.getElementById("updateFineAmount").value),
-        status: document.getElementById("updateFineStatus").value
-    };
+        const id = document.getElementById("updateFineId").value;
 
-    const result = await apiRequest("/fines/" + id, "PUT", fine);
+        const fine = {
+            borrowId: Number(document.getElementById("updateFineBorrowId").value),
+            amount: Number(document.getElementById("updateFineAmount").value),
+            status: document.getElementById("updateFineStatus").value
+        };
 
-    if (result === null) return;
+        await apiRequest("/fines/" + id, "PUT", fine);
 
-    alert("Fine updated successfully!");
+        showMessage("Fine updated successfully!");
 
-    document.getElementById("updateFineForm").reset();
+        this.reset();
 
-    loadFines();
+        loadFines();
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
+
 });
 
-// DELETE FINE
 
 async function deleteFine() {
 
     const id = document.getElementById("deleteFineId").value;
 
-    if (!id || Number(id) < 1) {
-        alert("Please enter a valid Fine ID.");
+    if (!id) {
+        showMessage("Enter Fine ID.", "error");
         return;
     }
 
-    if (!confirm("Are you sure you want to delete this fine?")) return;
+    try {
 
-    const result = await apiRequest("/fines/" + id, "DELETE");
+        await apiRequest("/fines/" + id, "DELETE");
 
-    if (result === null) return;
+        showMessage("Fine deleted successfully!");
 
-    alert("Fine deleted successfully!");
+        document.getElementById("deleteFineId").value = "";
 
-    document.getElementById("deleteFineId").value = "";
+        loadFines();
 
-    loadFines();
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
+}
+
+
+// =====================================
+// PAGE INITIALIZATION
+// =====================================
+
+updateUserInfo();
+
+if (authToken) {
+    showSection("dashboard");
+} else {
+    showSection("login");
 }
