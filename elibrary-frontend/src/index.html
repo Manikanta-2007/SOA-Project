@@ -1,189 +1,381 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>E-Library Management System</title>
+
+    <title>Enterprise Academic E-Library</title>
+
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
-<header>
-    <h1>📚 E-Library Management System</h1>
-    <p>Manage Books, Borrowing and Fines</p>
-</header>
+    <!-- HEADER -->
+    <header class="main-header">
 
-<nav>
-    <button onclick="showSection('dashboard')">Dashboard</button>
-    <button onclick="showSection('books')">Books</button>
-    <button onclick="showSection('borrows')">Borrow Records</button>
-    <button onclick="showSection('fines')">Fines</button>
-</nav>
+        <div class="header-title">
+            <h1>📚 Enterprise Academic E-Library</h1>
+            <p>Smart Digital Library Management System</p>
+            <span id="userInfo">Welcome, Guest</span>
+        </div>
 
-<main>
+        <div class="header-actions">
+
+            <button id="loginBtn"
+                    class="login-btn"
+                    onclick="showSection('login')">
+                🔐 Login
+            </button>
+
+            <button id="logoutBtn"
+                    class="logout-btn"
+                    onclick="logout()"
+                    style="display:none;">
+                ↪ Logout
+            </button>
+
+        </div>
+
+    </header>
+
+
+    <!-- NAVIGATION -->
+    <nav class="navbar">
+
+        <button onclick="showSection('dashboard')">Dashboard</button>
+
+        <button onclick="showSection('books')">Books</button>
+
+        <button onclick="showSection('borrows')">Borrowing</button>
+
+        <button onclick="showSection('fines')">Fines</button>
+
+    </nav>
+
+
+    <!-- MESSAGE -->
+    <div id="message" class="message"></div>
+
+
+    <!-- LOGIN SECTION -->
+    <section id="login" class="section active">
+
+        <div class="auth-container">
+
+            <h2>Welcome Back</h2>
+
+            <p>Login to access your digital library</p>
+
+            <form id="loginForm">
+
+                <input
+                    type="text"
+                    id="loginUsername"
+                    placeholder="Enter Username"
+                    required>
+
+                <input
+                    type="password"
+                    id="loginPassword"
+                    placeholder="Enter Password"
+                    required>
+
+                <button type="submit">Login</button>
+
+            </form>
+
+            <p>
+                Don't have an account?
+                <a href="#" onclick="showSection('register')">
+                    Register here
+                </a>
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- REGISTER SECTION -->
+    <section id="register" class="section">
+
+        <div class="auth-container">
+
+            <h2>Create Account</h2>
+
+            <p>Register for the E-Library</p>
+
+            <form id="registerForm">
+
+                <input
+                    type="text"
+                    id="registerUsername"
+                    placeholder="Enter Username"
+                    required>
+
+                <input
+                    type="password"
+                    id="registerPassword"
+                    placeholder="Enter Password"
+                    required>
+
+                <button type="submit">Register</button>
+
+            </form>
+
+            <p>
+                Already registered?
+                <a href="#" onclick="showSection('login')">
+                    Login here
+                </a>
+            </p>
+
+        </div>
+
+    </section>
+
 
     <!-- DASHBOARD -->
     <section id="dashboard" class="section">
-        <h2>Dashboard</h2>
-        <p>Welcome to the E-Library Management System.</p>
 
-        <div class="cards">
-            <div class="card">
-                📚
+        <h2>Dashboard</h2>
+
+        <p class="section-description">
+            Enterprise Academic E-Library Overview
+        </p>
+
+        <div class="dashboard-container">
+
+            <div class="dashboard-card">
                 <h3>Total Books</h3>
                 <p id="bookCount">0</p>
             </div>
 
-            <div class="card">
-                📖
-                <h3>Borrow Records</h3>
+            <div class="dashboard-card">
+                <h3>Total Borrow Records</h3>
                 <p id="borrowCount">0</p>
             </div>
 
-            <div class="card">
-                💰
-                <h3>Fine Records</h3>
+            <div class="dashboard-card">
+                <h3>Total Fines</h3>
                 <p id="fineCount">0</p>
             </div>
+
         </div>
+
     </section>
 
+
     <!-- BOOK MANAGEMENT -->
-    <section id="books" class="section hidden">
+    <section id="books" class="section">
 
         <h2>Book Management</h2>
 
-        <h3>Add New Book</h3>
+        <div class="form-card">
 
-        <form id="bookForm">
-            <input type="text" id="title" placeholder="Book Title" required>
-            <input type="text" id="author" placeholder="Author Name" required>
-            <input type="number" id="totalCopies" placeholder="Total Copies" min="1" required>
-            <input type="number" id="availableCopies" placeholder="Available Copies" min="0" required>
-            <button type="submit">Add Book</button>
-        </form>
+            <h3>Add Book</h3>
 
-        <hr>
+            <form id="bookForm">
 
-        <h3>Update Book</h3>
+                <input type="text" id="title"
+                       placeholder="Book Title" required>
 
-        <form id="updateBookForm">
-            <input type="number" id="updateBookId" placeholder="Book ID" min="1" required>
-            <input type="text" id="updateTitle" placeholder="New Book Title" required>
-            <input type="text" id="updateAuthor" placeholder="New Author Name" required>
-            <input type="number" id="updateTotalCopies" placeholder="Total Copies" min="1" required>
-            <input type="number" id="updateAvailableCopies" placeholder="Available Copies" min="0" required>
-            <button type="submit">Update Book</button>
-        </form>
+                <input type="text" id="author"
+                       placeholder="Author Name" required>
 
-        <hr>
+                <input type="number" id="totalCopies"
+                       placeholder="Total Copies" min="1" required>
 
-        <h3>Delete Book</h3>
+                <input type="number" id="availableCopies"
+                       placeholder="Available Copies" min="0">
 
-        <input type="number" id="deleteBookId" placeholder="Enter Book ID" min="1">
-        <button onclick="deleteBook()">Delete Book</button>
+                <button type="submit">Add Book</button>
 
-        <hr>
+            </form>
 
-        <h3>All Books</h3>
+        </div>
 
-        <button onclick="loadBooks()">View Books</button>
 
-        <div id="bookList"></div>
+        <div class="form-card">
+
+            <h3>Update Book</h3>
+
+            <form id="updateBookForm">
+
+                <input type="number" id="updateBookId"
+                       placeholder="Book ID" required>
+
+                <input type="text" id="updateTitle"
+                       placeholder="New Title" required>
+
+                <input type="text" id="updateAuthor"
+                       placeholder="New Author" required>
+
+                <input type="number" id="updateTotalCopies"
+                       placeholder="Total Copies" required>
+
+                <input type="number" id="updateAvailableCopies"
+                       placeholder="Available Copies" required>
+
+                <button type="submit">Update Book</button>
+
+            </form>
+
+        </div>
+
+
+        <div class="form-card">
+
+            <h3>Delete Book</h3>
+
+            <input type="number" id="deleteBookId"
+                   placeholder="Enter Book ID">
+
+            <button onclick="deleteBook()">Delete Book</button>
+
+        </div>
+
+
+        <button onclick="loadBooks()">View All Books</button>
+
+        <div id="bookList" class="data-container"></div>
 
     </section>
 
+
     <!-- BORROW MANAGEMENT -->
-    <section id="borrows" class="section hidden">
+    <section id="borrows" class="section">
 
         <h2>Borrow Management</h2>
 
-        <h3>Borrow a Book</h3>
+        <div class="form-card">
 
-        <form id="borrowForm">
-            <input type="number" id="userId" placeholder="User ID" min="1" required>
-            <input type="number" id="bookId" placeholder="Book ID" min="1" required>
+            <h3>Borrow Book</h3>
 
-            <label>Issue Date</label>
-            <input type="date" id="issueDate" required>
+            <form id="borrowForm">
 
-            <button type="submit">Borrow Book</button>
-        </form>
+                <input type="number" id="userId"
+                       placeholder="User ID" required>
 
-        <hr>
+                <input type="number" id="bookId"
+                       placeholder="Book ID" required>
 
-        <h3>Return a Book</h3>
+                <input type="date" id="issueDate" required>
 
-        <form id="returnForm">
-            <input type="number" id="returnBorrowId" placeholder="Borrow ID" min="1" required>
+                <button type="submit">Borrow Book</button>
 
-            <label>Return Date</label>
-            <input type="date" id="returnDate" required>
+            </form>
 
-            <button type="submit">Return Book</button>
-        </form>
+        </div>
 
-        <hr>
 
-        <h3>Delete Borrow Record</h3>
+        <div class="form-card">
 
-        <input type="number" id="deleteBorrowId" placeholder="Enter Borrow ID" min="1">
-        <button onclick="deleteBorrow()">Delete Borrow</button>
+            <h3>Return Book</h3>
 
-        <hr>
+            <form id="returnForm">
 
-        <h3>All Borrow Records</h3>
+                <input type="number" id="returnBorrowId"
+                       placeholder="Borrow ID" required>
+
+                <input type="date" id="returnDate" required>
+
+                <button type="submit">Return Book</button>
+
+            </form>
+
+        </div>
+
+
+        <div class="form-card">
+
+            <h3>Delete Borrow Record</h3>
+
+            <input type="number" id="deleteBorrowId"
+                   placeholder="Borrow ID">
+
+            <button onclick="deleteBorrow()">Delete Record</button>
+
+        </div>
+
 
         <button onclick="loadBorrows()">View Borrow Records</button>
 
-        <div id="borrowList"></div>
+        <div id="borrowList" class="data-container"></div>
 
     </section>
 
+
     <!-- FINE MANAGEMENT -->
-    <section id="fines" class="section hidden">
+    <section id="fines" class="section">
 
         <h2>Fine Management</h2>
 
-        <h3>Update Fine</h3>
+        <div class="form-card">
 
-        <form id="updateFineForm">
-            <input type="number" id="updateFineId" placeholder="Fine ID" min="1" required>
+            <h3>Update Fine</h3>
 
-            <input type="number" id="updateFineBorrowId" placeholder="Borrow ID" min="1" required>
+            <form id="updateFineForm">
 
-            <input type="number" id="updateFineAmount" placeholder="Fine Amount" min="0" step="0.01" required>
+                <input type="number" id="updateFineId"
+                       placeholder="Fine ID" required>
 
-            <select id="updateFineStatus" required>
-                <option value="">Select Payment Status</option>
-                <option value="UNPAID">UNPAID</option>
-                <option value="PAID">PAID</option>
-            </select>
+                <input type="number" id="updateFineBorrowId"
+                       placeholder="Borrow ID" required>
 
-            <button type="submit">Update Fine</button>
-        </form>
+                <input type="number" step="0.01"
+                       id="updateFineAmount"
+                       placeholder="Fine Amount" required>
 
-        <hr>
+                <select id="updateFineStatus">
 
-        <h3>Delete Fine</h3>
+                    <option value="UNPAID">UNPAID</option>
 
-        <input type="number" id="deleteFineId" placeholder="Enter Fine ID" min="1">
-        <button onclick="deleteFine()">Delete Fine</button>
+                    <option value="PAID">PAID</option>
 
-        <hr>
+                </select>
 
-        <h3>All Fine Records</h3>
+                <button type="submit">Update Fine</button>
 
-        <button onclick="loadFines()">View Fine Records</button>
+            </form>
 
-        <div id="fineList"></div>
+        </div>
+
+
+        <div class="form-card">
+
+            <h3>Delete Fine</h3>
+
+            <input type="number" id="deleteFineId"
+                   placeholder="Fine ID">
+
+            <button onclick="deleteFine()">Delete Fine</button>
+
+        </div>
+
+
+        <button onclick="loadFines()">View All Fines</button>
+
+        <div id="fineList" class="data-container"></div>
 
     </section>
 
-</main>
 
-<script src="script.js"></script>
+    <!-- FOOTER -->
+    <footer>
+
+        <p>
+            © 2026 Enterprise Academic E-Library |
+            SOA Programming and Microservices
+        </p>
+
+    </footer>
+
+
+    <script src="script.js"></script>
 
 </body>
 </html>
